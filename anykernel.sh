@@ -37,33 +37,33 @@ no_magisk_check=1
 . tools/ak3-core.sh
 
 ########################################################################
-# [1] PENGATURAN
+# [1] SETTINGS
 ########################################################################
-# Varian bawaan bila ada beberapa pilihan. Jika tidak ada di paket,
-# otomatis memakai pilihan pertama yang tersedia.
-DEFAULT_KERNEL_TYPE="gki"    # gki | clo | gkica | <tipe lain: Image.<tipe>.<ksu|noksu>>
+# Default variant when multiple options exist. If unavailable in the package,
+# automatically use the first available option.
+DEFAULT_KERNEL_TYPE="gki"    # gki | clo | gkica | <other type: Image.<type>.<ksu|noksu>>
 DEFAULT_KSU_TYPE="ksu"       # ksu | noksu
 
-# Urutan tampil tipe kernel yang dikenal (tipe lain ikut otomatis di belakangnya)
+# Display order for known kernel types (other types follow automatically)
 KNOWN_KERNELS="gki clo gkica"
 
 INPUT_WAIT="${CRYO_WAIT:-30}"
 DEBOUNCE="${CRYO_DEBOUNCE:-0.4}"
 
-# Validasi INPUT_WAIT: harus integer > 0
+# Validate INPUT_WAIT: must be an integer > 0
 case "$INPUT_WAIT" in ''|*[!0-9]*) INPUT_WAIT=30 ;; esac
 [ "$INPUT_WAIT" -gt 0 ] 2>/dev/null || INPUT_WAIT=30
 
-# Validasi DEBOUNCE: angka desimal sederhana (mis. 0.4)
+# Validate DEBOUNCE: a simple decimal number (e.g. 0.4)
 case "$DEBOUNCE" in ''|.|.*|*.|*[!0-9.]*|*.*.*) DEBOUNCE=0.4 ;; esac
 
-# Fallback jika timeout tidak mendukung pecahan
+# Fallback if timeout does not support fractional seconds
 if command -v timeout >/dev/null 2>&1 && ! timeout 0.1 true 2>/dev/null; then
   DEBOUNCE=1
 fi
 
 ########################################################################
-# [2] TAMPILAN
+# [2] DISPLAY
 ########################################################################
 BOX_LINE="-----------------------------------------------------"
 BOX_WIDTH=$(( ${#BOX_LINE} - 2 ))
@@ -72,8 +72,8 @@ BOX_BORDER="+${BOX_LINE}+"
 box_line() { ui_print "$BOX_BORDER"; }
 box_row()  { ui_print "$(printf '| %-*.*s |' "$BOX_WIDTH" "$BOX_WIDTH" "$1")"; }
 
-# Baris panjang dipotong per kata supaya tidak terpotong di kotak.
-# $1 = awalan (mis. "Tersedia  : "), $2 = teks; baris lanjutan diberi indentasi.
+# Wrap long lines at word boundaries to avoid clipping in the box.
+# $1 = prefix (e.g. "Available : "), $2 = text; continuation lines are indented.
 box_wrap() {
   local bw_pre bw_len bw_ind bw_cur bw_w bw_i
   bw_pre="$1"; bw_len=${#bw_pre}
@@ -106,7 +106,7 @@ label_of() {
 lower() { printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]'; }
 
 ########################################################################
-# [3] DETEKSI LINGKUNGAN & PILIHAN OTOMATIS
+# [3] ENVIRONMENT DETECTION & AUTO SELECTION
 ########################################################################
 detect_env() {
   local de_props de_ps de_p
@@ -116,14 +116,14 @@ detect_env() {
     return 0
   fi
 
-  # Dijalankan dari aplikasi (zip/AKHOME ada di folder data app) = pasti Android
+  # Running from an app (zip/AKHOME in app data directory) indicates Android
   for de_p in "${ZIPFILE:-}" "${AKHOME:-}" "${PWD:-}"; do
     case "$de_p" in
       /data/user/*|/data/user_de/*|/data/data/*) env_name="Android"; return 0 ;;
     esac
   done
 
-  # getprop: coba PATH dulu, lalu path absolut
+  # getprop: try PATH first, then the absolute path
   de_props=$(getprop 2>/dev/null)
   [ -n "$de_props" ] || de_props=$(/system/bin/getprop 2>/dev/null)
   case "$de_props" in
@@ -131,7 +131,7 @@ detect_env() {
       env_name="Android"; return 0 ;;
   esac
 
-  # Cek proses lewat pidof dan /proc (tanpa tergantung ps)
+  # Check processes via pidof and /proc (without relying on ps)
   if [ -n "$(pidof zygote64 zygote system_server 2>/dev/null)" ] \
     || grep -qsa -e zygote -e system_server /proc/[0-9]*/cmdline 2>/dev/null; then
     env_name="Android"; return 0
@@ -164,7 +164,7 @@ can_use_keys() {
   command -v getevent >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1
 }
 
-# Baca cryo.conf sekali untuk kedua dimensi (kernel & ksu).
+# Read cryo.conf once for both dimensions (kernel & ksu).
 CR=$(printf '\r')
 load_conf() {
   local lc_f lc_l lc_k lc_v
@@ -186,8 +186,8 @@ EOF_CONF
   done
 }
 
-# Enumerasi image yang tersedia: "<tipe>.<ksu|noksu>" dipisah spasi.
-# Tipe dikenal tampil sesuai $KNOWN_KERNELS, tipe lain (Image.<tipe>.<ksu|noksu>) ikut otomatis.
+# Enumerate available images: "<type>.<ksu|noksu>" separated by spaces.
+# Known types follow $KNOWN_KERNELS; other types (Image.<type>.<ksu|noksu>) are included automatically.
 AVAIL=""
 add_image() {
   local ai_s
@@ -205,10 +205,10 @@ for ai_f in "$AKHOME"/Image.*.ksu "$AKHOME"/Image.*.noksu; do
   add_image "$ai_k"
 done
 AVAIL="${AVAIL# }"
-[ -n "$AVAIL" ] || abort "Tidak ada file Image.<tipe>.<ksu|noksu> di paket ini | No kernel image found in this package."
+[ -n "$AVAIL" ] || abort "No kernel image found in this package."
 
-# Daftar nilai unik untuk satu dimensi; hasil di $av_out.
-# $1 = kernel|ksu, $2 = filter tipe kernel (opsional untuk ksu).
+# List unique values for one dimension; result in $av_out.
+# $1 = kernel|ksu, $2 = kernel type filter (optional for ksu).
 avail_values() {
   local av_img av_k av_s av_v
   av_out=""
@@ -225,7 +225,7 @@ avail_values() {
   av_out="${av_out# }"
 }
 
-# Resolusi preset: env > nama zip > cryo.conf; hasil di $rp_result.
+# Preset resolution: env > ZIP name > cryo.conf; result in $rp_result.
 resolve_preset() {
   local rp_env rp_dim rp_v rp_t
   rp_env="$1"; rp_dim="$2"
@@ -259,12 +259,12 @@ resolve_preset "${CRYO_KERNEL:-}" kernel
 pre_kernel="$rp_result"
 resolve_preset "${CRYO_KSU:-}" ksu
 pre_ksu="$rp_result"
-# Sanitasi
+# Sanitize input
 case "$pre_kernel" in ''|*[!a-z0-9_-]*) pre_kernel="" ;; esac
 case "$pre_ksu" in ksu|noksu) ;; *) pre_ksu="" ;; esac
 
 ########################################################################
-# [4] INPUT TOMBOL
+# [4] BUTTON INPUT
 ########################################################################
 clear_input() {
   local ci ev
@@ -289,9 +289,9 @@ read_key() {
   return 3
 }
 
-# Menu generik untuk N opsi. Hasil di $sel_result / $sel_how.
-#   2 opsi : [Vol +] = opsi pertama, [Vol -] = opsi kedua
-#   >2 opsi: [Vol +] = berikutnya, [Vol -] = pilih
+# Generic menu for N options. Results in $sel_result / $sel_how.
+#   2 options: [Vol +] = first option, [Vol -] = second option
+#   >2 options: [Vol +] = next, [Vol -] = select
 select_option() {
   local s_title s_def s_pre s_vals s_n s_first s_v s_up_val s_dn_val mark_up mark_dn
   local s_cur s_how s_mark s_dtag s_nxt s_hit rc
@@ -301,7 +301,7 @@ select_option() {
     s_n=$((s_n + 1))
     [ -n "$s_first" ] || s_first="$s_v"
   done
-  # Default yang tidak ada di paket diganti opsi pertama
+  # If the default is unavailable, use the first option
   case " $s_vals " in *" $s_def "*) ;; *) s_def="$s_first" ;; esac
 
   if [ -n "$s_pre" ]; then
@@ -309,12 +309,12 @@ select_option() {
   fi
 
   if ! can_use_keys; then
-    sel_result="$s_def"; sel_how="default (tanpa input)"
-    ui_print "  ! Tombol tidak tersedia, memakai default: $(label_of "$s_def")"
+    sel_result="$s_def"; sel_how="default (no input)"
+    ui_print "  ! Keys unavailable, using default: $(label_of "$s_def")"
     return 0
   fi
 
-  # Clear input sekali saja sebelum menu pertama
+  # Clear input once before the first menu
   [ -z "${input_cleared:-}" ] && { clear_input; input_cleared=1; }
 
   if [ "$s_n" -eq 2 ]; then
@@ -330,17 +330,17 @@ select_option() {
     box_line
     box_row "[Vol +]  $(label_of "$s_up_val")${mark_up}"
     box_row "[Vol -]  $(label_of "$s_dn_val")${mark_dn}"
-    box_row "[Power]  Batal / Exit"
+    box_row "[Power]  Cancel / Exit"
     box_row ""
-    box_row "Tanpa input ${INPUT_WAIT} detik = pilih default"
+    box_row "No input for ${INPUT_WAIT}s = select default"
     box_line
     read_key; rc=$?
     clear_input
 
     case $rc in
-      1) sel_result="$s_up_val"; sel_how="tombol" ;;
-      2) sel_result="$s_dn_val"; sel_how="tombol" ;;
-      4) abort "Dibatalkan oleh user | canceled by user  (Power button)." ;;
+      1) sel_result="$s_up_val"; sel_how="button" ;;
+      2) sel_result="$s_dn_val"; sel_how="button" ;;
+      4) abort "Canceled by user (Power button)." ;;
       *) sel_result="$s_def";    sel_how="default (timeout)" ;;
     esac
   else
@@ -356,11 +356,11 @@ select_option() {
         box_row "${s_mark}$(label_of "$s_v")${s_dtag}"
       done
       box_row ""
-      box_row "[Vol +]  Berikutnya | Next"
-      box_row "[Vol -]  Pilih | Select"
-      box_row "[Power]  Batal / Exit"
+      box_row "[Vol +]  Next"
+      box_row "[Vol -]  Select"
+      box_row "[Power]  Cancel / Exit"
       box_row ""
-      box_row "Tanpa input ${INPUT_WAIT} detik = pilih yang bertanda >>"
+      box_row "No input for ${INPUT_WAIT}s = select marked >>"
       box_line
       read_key; rc=$?
       clear_input
@@ -374,45 +374,45 @@ select_option() {
           done
           s_cur="${s_nxt:-$s_first}"
           ;;
-        2) s_how="tombol"; break ;;
-        4) abort "Dibatalkan oleh user | canceled by user  (Power button)." ;;
+        2) s_how="button"; break ;;
+        4) abort "Canceled by user (Power button)." ;;
         *) break ;;
       esac
     done
     sel_result="$s_cur"; sel_how="$s_how"
   fi
-  ui_print "  > Dipilih|Selected : $(label_of "$sel_result")"
+  ui_print "  > Selected : $(label_of "$sel_result")"
 }
 
-# Auto-pick jika hanya 1 opsi. Validasi preset dilakukan di choose().
+# Auto-pick when only one option exists. Presets are validated in choose().
 auto_pick() {
   local ap_n ap_last ap_x
   ap_n=0; ap_last=""
   for ap_x in $1; do ap_n=$((ap_n + 1)); ap_last="$ap_x"; done
-  [ "$ap_n" -eq 1 ] && { sel_result="$ap_last"; sel_how="otomatis (hanya tersedia)"; return 0; }
+  [ "$ap_n" -eq 1 ] && { sel_result="$ap_last"; sel_how="automatic (only available)"; return 0; }
   return 1
 }
 
-# Pemilihan kernel + KSU (unified helper)
+# Kernel + KSU selection (unified helper)
 choose() {
   local ch_dim ch_pre ch_def ch_vals ch_title
   ch_dim="$1"; ch_pre="$2"; ch_def="$3"
   shift 3
   avail_values "$@"
   ch_vals="$av_out"
-  [ -n "$ch_vals" ] || abort "Tidak ada opsi valid untuk '$ch_dim' | No valid option."
+  [ -n "$ch_vals" ] || abort "No valid option for '$ch_dim'."
 
   case "$ch_dim" in
-    kernel) ch_title="Pilih Varian Cryo | Choose Cryo Variant" ;;
-    ksu)    ch_title="Pilih Dukungan KernelSU | KSU Support?" ;;
-    *)      abort "Dimensi tidak dikenal: '$ch_dim' | Unknown dimension." ;;
+    kernel) ch_title="Choose Cryo Variant" ;;
+    ksu)    ch_title="KSU Support?" ;;
+    *)      abort "Unknown dimension: '$ch_dim'." ;;
   esac
 
-  # Validasi preset sekali; preset yang tidak ada di paket diabaikan.
+  # Validate presets once; ignore presets unavailable in the package.
   if [ -n "$ch_pre" ]; then
     case " $ch_vals " in
       *" $ch_pre "*) ;;
-      *) ui_print "  ! Preset '$ch_pre' tidak ada di paket, diabaikan"; ch_pre="" ;;
+      *) ui_print "  ! Preset '$ch_pre' unavailable, ignored"; ch_pre="" ;;
     esac
   fi
 
@@ -429,7 +429,7 @@ choose() {
       *)
         box_row ">>> SKIPPED"
         box_row ""
-        box_row "Hanya satu opsi | Only one option" ;;
+        box_row "Only one option" ;;
     esac
     box_row ""
     box_row ">> $(label_of "$sel_result")"
@@ -440,11 +440,11 @@ choose() {
   select_option "$ch_title" "$ch_def" "$ch_pre" "$ch_vals"
 }
 
-# Konfirmasi flash saat hanya ada satu image. Tanpa tombol atau timeout = lanjut flash.
+# Confirm flashing when only one image exists. No keys or timeout = proceed.
 confirm_flash() {
   local cf_rc
   if ! can_use_keys; then
-    ui_print "  ! Tombol tidak tersedia, lanjut flash otomatis | Keys unavailable, flashing automatically"
+    ui_print "  ! Keys unavailable, flashing automatically"
     return 0
   fi
 
@@ -452,30 +452,30 @@ confirm_flash() {
 
   ui_print " "
   box_line
-  box_row "Flash kernel ini? | Flash this kernel?"
+  box_row "Flash this kernel?"
   box_line
   box_row "[Vol +]  Flash  (default)"
-  box_row "[Vol -]  Batal | Cancel"
+  box_row "[Vol -]  Cancel"
   box_row ""
-  box_row "Tanpa input ${INPUT_WAIT} detik = Flash"
+  box_row "No input for ${INPUT_WAIT}s = Flash"
   box_line
   read_key; cf_rc=$?
   clear_input
 
   case $cf_rc in
-    1) ui_print "  > Dikonfirmasi | Confirmed : Flash" ;;
-    2|4) abort "Dibatalkan oleh user | canceled by user." ;;
-    *) ui_print "  > Tanpa input | No input : Flash (default)" ;;
+    1) ui_print "  > Confirmed : Flash" ;;
+    2|4) abort "Canceled by user." ;;
+    *) ui_print "  > No input : Flash (default)" ;;
   esac
 }
 
 ########################################################################
-# [5] VERIFIKASI IMAGE
+# [5] IMAGE VERIFICATION
 ########################################################################
-# Packager: dari root zip, buat checksum dengan
+# Packager: create checksums from the ZIP root with
 #   sha256sum Image.* > SHA256SUMS
 
-# Hitung SHA-256 file; hasil di $sha_result.
+# Calculate file SHA-256; result in $sha_result.
 sha256_of() {
   local sha_out
   if command -v sha256sum >/dev/null 2>&1; then
@@ -492,7 +492,7 @@ sha256_of() {
   [ -n "$sha_result" ] || return 1
 }
 
-# Cari checksum image di $AKHOME/SHA256SUMS; hasil di $sha_expected.
+# Find image checksum in $AKHOME/SHA256SUMS; result in $sha_expected.
 checksum_for() {
   local cs_img cs_file cs_line cs_sum cs_name
   cs_img="$1"
@@ -515,41 +515,41 @@ EOF_SUM
   return 1
 }
 
-# Verifikasi image terpilih; abort jika checksum hilang atau tidak cocok.
+# Verify selected image; abort if checksum is missing or mismatched.
 verify_image() {
   local vi_img
   vi_img="$1"
-  ui_print "Memverifikasi SHA-256 | Verifying: $vi_img"
+  ui_print "Verifying SHA-256: $vi_img"
   if ! checksum_for "$vi_img"; then
     abort "! Checksum not found. Installation aborted." \
-      "SHA256SUMS tidak memuat $vi_img | SHA256SUMS has no entry for $vi_img"
+      "SHA256SUMS has no entry for $vi_img"
   fi
   if ! sha256_of "$AKHOME/$vi_img"; then
     abort "! Cannot verify image. Installation aborted." \
-      "sha256sum tidak tersedia | sha256sum not available"
+      "sha256sum not available"
   fi
   if [ "$sha_result" != "$sha_expected" ]; then
     abort "! Your ZIP is corrupt. Installation aborted." \
-      "SHA-256 mismatch: $vi_img | SHA-256 tidak cocok"
+      "SHA-256 mismatch: $vi_img"
   fi
   ui_print "SHA-256 OK: $vi_img"
 }
 
 ########################################################################
-# [6] PROSES PEMILIHAN
+# [6] SELECTION PROCESS
 ########################################################################
 ui_print " "
 detect_env
 ui_print "Environment mode : $env_name"
-ui_print "Image tersedia : $AVAIL"
+ui_print "Available images : $AVAIL"
 
-# Satu image saja: lewati menu pilihan, cukup ringkasan + konfirmasi flash.
+# Single image: skip selection menu, show summary and flash confirmation.
 single_image=0
 case "$AVAIL" in *" "*) ;; *) single_image=1 ;; esac
 
 if [ "$single_image" -eq 1 ]; then
-  kernel_type="${AVAIL%%.*}"; kernel_how="otomatis (hanya tersedia)"
-  ksu_type="${AVAIL#*.}";     ksu_how="otomatis (hanya tersedia)"
+  kernel_type="${AVAIL%%.*}"; kernel_how="automatic (only available)"
+  ksu_type="${AVAIL#*.}";     ksu_how="automatic (only available)"
 else
   choose kernel "$pre_kernel" "$DEFAULT_KERNEL_TYPE" kernel
   kernel_type="$sel_result"; kernel_how="$sel_how"
@@ -558,26 +558,26 @@ else
   ksu_type="$sel_result"; ksu_how="$sel_how"
 fi
 
-# Tentukan dan validasi image terpilih (harus salah satu image yang ada di paket)
+# Determine and validate selected image (must exist in the package)
 selected_kernel="Image.${kernel_type}.${ksu_type}"
 case " $AVAIL " in
   *" ${kernel_type}.${ksu_type} "*) ;;
-  *) abort "Nama image tidak valid: $selected_kernel" ;;
+  *) abort "Invalid image name: $selected_kernel" ;;
 esac
-[ -s "$AKHOME/$selected_kernel" ] || abort "Kernel file kosong/tidak ditemukan: $selected_kernel"
+[ -s "$AKHOME/$selected_kernel" ] || abort "Kernel file empty or not found: $selected_kernel"
 
 ui_print " "
 [ "$single_image" -eq 1 ] && ui_print "Single kernel image found. Waiting for your confirmation..."
 box_line
-box_row "Ringkasan Pilihan | Summary of options"
+box_row "Summary of options"
 box_line
 box_row "Variant   : $(label_of "$kernel_type")  [$kernel_how]"
 box_row "KernelSU  : $(label_of "$ksu_type")  [$ksu_how]"
 box_row "Image     : $selected_kernel"
-box_wrap "Tersedia  : " "$AVAIL"
+box_wrap "Available : " "$AVAIL"
 box_line
 
-# Konfirmasi hanya bila tidak ada preset (env/nama zip/cryo.conf) dan image tunggal.
+# Confirm only when there is no preset (env/ZIP name/cryo.conf) and a single image.
 if [ "$single_image" -eq 1 ] && [ -z "$pre_kernel" ] && [ -z "$pre_ksu" ]; then
   confirm_flash
 fi
@@ -588,7 +588,7 @@ verify_image "$selected_kernel"
 if mv -f "$AKHOME/$selected_kernel" "$AKHOME/Image" 2>/dev/null && [ -s "$AKHOME/Image" ]; then
   ui_print "Flashing: $selected_kernel"
 else
-  abort "Gagal memasang kernel: $selected_kernel"
+  abort "Failed to install kernel: $selected_kernel"
 fi
 
 ########################################################################
