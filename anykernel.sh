@@ -7,7 +7,7 @@
 # global properties
 # shellcheck disable=SC2289
 properties() { '
-kernel.string=by Project-Cryo @ github
+kernel.string=by KernelTopaz @ github
 do.devicecheck=1
 do.modules=0
 do.systemless=0
@@ -26,11 +26,11 @@ supported.vendorpatchlevels=
 
 ### AnyKernel install
 ## boot shell variables
-block=boot
-is_slot_device=auto
-ramdisk_compression=auto
-patch_vbmeta_flag=auto
-no_magisk_check=1
+BLOCK=boot
+IS_SLOT_DEVICE=auto
+RAMDISK_COMPRESSION=auto
+PATCH_VBMETA_FLAG=auto
+NO_MAGISK_CHECK=1
 
 # import functions/variables and setup patching
 # shellcheck source=/dev/null
@@ -403,7 +403,7 @@ choose() {
   [ -n "$ch_vals" ] || abort "No valid option for '$ch_dim'."
 
   case "$ch_dim" in
-    kernel) ch_title="Choose Cryo Variant" ;;
+    kernel) ch_title="Choose Topaz Variant" ;;
     ksu)    ch_title="KSU Support?" ;;
     *)      abort "Unknown dimension: '$ch_dim'." ;;
   esac
